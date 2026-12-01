@@ -129,7 +129,7 @@
   <section class="fx-hero">
     <div class="fx-wrap">
       <div class="fx-hero-top"><p class="fx-eyebrow">[ <b>overapi</b> ] · a powerful API client, built for agents</p></div>
-      <div class="fx-hero-l"><h1 class="fx-h1" id="fx-hero-h1">A powerful API workbench.<br><em>Ready for&nbsp;agents.</em></h1><script>(function () { var v = ["A powerful API workbench.<br><em>Ready for&nbsp;agents.</em>", "Make any API<br><em>easy for&nbsp;agents.</em>", "Any API, even SOAP.<br><em>Safe for your&nbsp;agents.</em>"]; var i = Math.floor(Math.random() * v.length); var h = document.getElementById("fx-hero-h1"); if (h) h.innerHTML = v[i]; window.dataLayer = window.dataLayer || []; window.dataLayer.push({ event: "hero_variant", hero_variant: i }); })();</script></div>
+      <div class="fx-hero-l"><h1 class="fx-h1" id="fx-hero-h1">A powerful API workbench.<br><em>Ready for&nbsp;agents.</em></h1><script>(function () { var v = ["A powerful API workbench.<br><em>Ready for&nbsp;agents.</em>", "Make any API<br><em>easy for&nbsp;agents.</em>", "Any API, even SOAP.<br><em>Safe for your&nbsp;agents.</em>"]; var i = Math.floor(Math.random() * v.length); var h = document.getElementById("fx-hero-h1"); if (h) h.innerHTML = v[i]; })();</script></div>
       <div class="fx-hero-r"><p class="fx-lede">Bring in any API — a server on your Mac, a spec, SOAP, or a web app you record — and work with it like the best desktop clients. Then one reviewed pass makes it agent-ready, and it’s an MCP server in Claude Code or your team’s overgo. No account, no cloud; secrets stay in the keychain.</p><div class="fx-btns"><a class="fx-btn fx-btn--ink" href="https://github.com/overcodelions/overapi/releases/latest" target="_blank" rel="noopener">Download overapi</a><a class="fx-btn fx-btn--line" href="https://github.com/overcodelions/overapi" target="_blank" rel="noopener">Clone source</a></div><p class="fx-meta">a server on this Mac · OpenAPI · Swagger · GraphQL · WSDL · HAR · Postman · cURL · docs · source code · web apps</p></div>
     </div>
   </section>
@@ -191,7 +191,7 @@
 
   <section class="fx-sec fx-sec--rule" id="tests">
     <div class="fx-wrap fx-row">
-      <div class="fx-stack"><p class="fx-eyebrow">[ <b>tests</b> ] · proof, not a promise</p><h3 class="fx-h3">Prove it works — and keep proving it.</h3><p class="fx-body">Every <b>Try as an agent</b> run can be saved as a test: the calls the agent made, in order. So can a recording of you using the app. overapi passes ids from one response into the next and checks every answer’s status and shape — so when the API changes underneath your agents, a test fails loudly before an agent fails quietly.</p><p class="fx-body">Run them in the app before you publish, or in CI with <code>overapi test --junit</code>. Writes are opt-in per step and never run on production. Load tests of reads are there too, behind a setting that’s off by default.</p></div>
+      <div class="fx-stack"><p class="fx-eyebrow">[ <b>tests</b> ] · proof, not a promise</p><h3 class="fx-h3">Prove it works — and keep proving it.</h3><p class="fx-body">Every <b>Try as an agent</b> run can be saved as a test: the calls the agent made, in order. So can a recording of you using the app. overapi passes ids from one response into the next and checks every answer’s status and shape — so when the API changes underneath your agents, a test fails loudly before an agent fails quietly.</p><p class="fx-body">Run them in the app before you publish, or in CI with <code>overapi test --junit</code>. In tests, write steps are opt-in per step and never run against production, even when production allows writes. Load tests of reads are there too, behind a setting that’s off by default.</p></div>
       <div class="fx-vis" data-fit="580"><div><div class="oa-slab" style="font-family: 'Geist Mono', monospace; font-size: 12.5px; line-height: 1.7; gap: 2px; white-space: pre"><span style="color: #8a8a99">$ overapi test acme-orders/overapi.json --env staging --junit results.xml</span><span style="height: 8px"></span><span><span style="color: #4ade80">  ✓</span> GET    list_orders     200  88 ms</span><span><span style="color: #4ade80">  ✓</span> GET    get_order       200  39 ms</span><span><span style="color: #4ade80">  ✓</span> GET    get_customer    200  35 ms</span><span><span style="color: #f87171">  ✗</span> GET    list_shipments  200  47 ms</span><span style="color: #f87171">      $.items was an array, now an object</span><span><span style="color: #8a8a99">  ·</span> POST   cancel_order    <span style="color: #8a8a99">skipped — changes data</span></span><span style="height: 8px"></span><span style="color: #c9c9d2">  3 passed, 1 failed, 1 skipped in 0.4 s</span><span style="height: 8px"></span><span style="color: #8a8a99">$ overapi scan acme-orders/overapi.json --fail-on high</span></div></div></div>
     </div>
   </section>
@@ -704,5 +704,8 @@ window.DC['overapi'] = class extends DCLogic {
   }
 };
   </script>
+  <!-- Cloudflare Web Analytics — cookieless, no personal data -->
+  <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "ff1becd88dfa4ff4a8230ff3357b87cc"}'></script>
+  <!-- End Cloudflare Web Analytics -->
 </body>
 </html>
