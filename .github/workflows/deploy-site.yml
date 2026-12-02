@@ -1,0 +1,70 @@
+name: Deploy site
+
+# Builds the site from master, fills the home page's release facts from GitHub
+# releases (scripts/sync-releases.mjs), and deploys it to GitHub Pages.
+# Nothing is committed: master stays protected and changes still go through PRs.
+on:
+  push:
+    branches: [master]
+  schedule:
+    - cron: '23 * * * *'
+  workflow_dispatch:
+  repository_dispatch:
+    types: [release-published]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: 22
+
+      - name: Fill release facts from GitHub releases
+        run: node scripts/sync-releases.mjs
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Hourly runs deploy only when the home page differs from what is live.
+      - name: Compare with the live site
+        id: check
+        if: github.event_name == 'schedule'
+        run: |
+          if curl -fsSL "https://overcodelions.com/index.html" -o "$RUNNER_TEMP/live.html" && cmp -s index.html "$RUNNER_TEMP/live.html"; then
+            echo "Live site already current."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Collect site files
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          mkdir "$RUNNER_TEMP/site"
+          rsync -a --exclude='.git*' --exclude='.github' --exclude='scripts' --exclude='README.md' ./ "$RUNNER_TEMP/site/"
+
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: steps.check.outputs.skip != 'true'
+
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: steps.check.outputs.skip != 'true'
+        with:
+          path: ${{ runner.temp }}/site
+
+      - id: deployment
+        if: steps.check.outputs.skip != 'true'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
