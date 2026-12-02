@@ -41,15 +41,19 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      # Hourly runs deploy only when the home page differs from what is live.
+      # Hourly runs deploy only when a synced page differs from what is live.
       - name: Compare with the live site
         id: check
         if: github.event_name == 'schedule'
         run: |
-          if curl -fsSL "https://overcodelions.com/index.html" -o "$RUNNER_TEMP/live.html" && cmp -s index.html "$RUNNER_TEMP/live.html"; then
-            echo "Live site already current."
-            echo "skip=true" >> "$GITHUB_OUTPUT"
-          fi
+          for f in index.html overcli/index.html overgit/index.html overdb/index.html overapi/index.html overgo/index.html; do
+            if ! curl -fsSL "https://overcodelions.com/$f" -o "$RUNNER_TEMP/live.html" || ! cmp -s "$f" "$RUNNER_TEMP/live.html"; then
+              echo "$f differs from the live site; deploying."
+              exit 0
+            fi
+          done
+          echo "Live site already current."
+          echo "skip=true" >> "$GITHUB_OUTPUT"
 
       - name: Collect site files
         if: steps.check.outputs.skip != 'true'

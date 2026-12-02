@@ -1,15 +1,20 @@
 #!/usr/bin/env node
-// Rewrites the home page's release facts from GitHub releases:
-//   - each product card's version and date (between <!-- rel:<product>:version|date --> … <!-- /rel -->)
-//   - the "latest from the family" list (between <!-- releases:start --> … <!-- releases:end -->)
-// Text stays in the HTML, so search engines and link previews see it.
-// Writes index.html only when something changed. Run: node scripts/sync-releases.mjs
+// Fills release facts into the site's pages from GitHub releases, at deploy time.
+//   <!-- rel:<product>:version -->v1.2.3<!-- /rel -->   newest version, with "v"
+//   <!-- rel:<product>:number -->1.2.3<!-- /rel -->     newest version, without "v"
+//   <!-- rel:<product>:date -->Nov 30<!-- /rel -->      newest release date (America/New_York)
+//   <!-- releases:start --> … <!-- releases:end -->      home: the family list (each product's newest, then the newest of the rest)
+//   <!-- releases:<product>:start --> … :end -->         product page: newest release first, then the existing curated entries
+// Summaries already on a page are kept; a release new to a list gets the first item under "What's changed".
+// Files are written only when something changed. Run: node scripts/sync-releases.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const FILE = fileURLToPath(new URL('../index.html', import.meta.url));
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const FILES = ['index.html', 'overcli/index.html', 'overgit/index.html', 'overdb/index.html', 'overapi/index.html', 'overgo/index.html'];
 const OWNER = 'overcodelions';
-const LIST_SIZE = 6;
+const FAMILY_SIZE = 6;
+const PRODUCT_SIZE = 4;
 
 const PRODUCTS = {
   overcli: { color: '#4434d6', icon: '<path d="M9 9 L16 16 L9 23" /><path d="M18 23 H24" />' },
@@ -20,34 +25,32 @@ const PRODUCTS = {
 
 const day = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric' });
 const esc = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const key = (r) => `${r.repo}@${r.tag}`;
 
 async function releases(repo) {
   const headers = { Accept: 'application/vnd.github+json', 'User-Agent': 'overcodelions-site-sync' };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/releases?per_page=10`, { headers });
+  const res = await fetch(`https://api.github.com/repos/${OWNER}/${repo}/releases?per_page=20`, { headers });
   if (!res.ok) throw new Error(`${repo}: GitHub answered ${res.status}`);
   return (await res.json())
     .filter((r) => !r.draft && !r.prerelease && r.published_at && /^v?\d+\.\d+\.\d+$/.test(r.tag_name))
-    .map((r) => ({ repo, tag: r.tag_name, version: r.tag_name.replace(/^v/, ''), at: new Date(r.published_at), body: r.body || '' }));
+    .map((r) => ({ repo, tag: r.tag_name, version: r.tag_name.replace(/^v/, ''), at: new Date(r.published_at), body: r.body || '' }))
+    .sort((a, b) => b.at - a.at);
 }
 
-// First item under "What's changed", trimmed to one sentence. Used only for releases not yet in the list.
+// First item under "What's changed" (or the first bullet, without that heading), trimmed to one sentence.
 function summarize(body, version) {
   const lines = body.split(/\r?\n/);
-  const start = lines.findIndex((l) => /^#+\s*what'?s changed/i.test(l));
+  const start = lines.findIndex((l) => /^#+\s*what'?s changed/i.test(l)); // no such heading: first bullet anywhere
   let text = '';
-  for (let i = start + 1; start >= 0 && i < lines.length; i++) {
+  for (let i = start + 1; i < lines.length; i++) {
     const m = lines[i].match(/^\s*[-*]\s+(.*)$/);
     if (!m) continue;
     text = m[1];
     for (let k = i + 1; k < lines.length && /^\s{2,}\S/.test(lines[k]) && !/^\s*[-*]\s/.test(lines[k]); k++) text += ' ' + lines[k].trim();
     break;
   }
-  text = text
-    .replace(/\s+by @\S+ in https?:\S+\s*$/, '')
-    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
-    .replace(/[`*_]/g, '')
-    .trim();
+  text = text.replace(/\s+by @\S+ in https?:\S+\s*$/, '').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/[`*_]/g, '').replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '').trim();
   if (!text) return `What changed in ${version}.`;
   const sentence = text.match(/^.+?[.!?](?=\s|$)/);
   if (sentence && sentence[0].length >= 40) text = sentence[0];
@@ -56,43 +59,50 @@ function summarize(body, version) {
   return text[0].toUpperCase() + text.slice(1);
 }
 
-function item(r, summaryHtml) {
+const link = (r) => `<a href="https://github.com/${OWNER}/${r.repo}/releases/tag/${r.tag}" target="_blank" rel="noopener">`;
+function familyItem(r, t) {
   const { color, icon } = PRODUCTS[r.repo];
-  return `<a href="https://github.com/${OWNER}/${r.repo}/releases/tag/${r.tag}" target="_blank" rel="noopener"><span class="d">${day.format(r.at)}</span><span class="v" style="color: ${color}">${r.version}</span><span class="p" style="color: ${color}"><span style="flex: none; width: 18px; height: 18px; border-radius: 5px; border: 1px solid #cdd2db; background: #ffffff; display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 32 32" fill="none" stroke="#0d0f15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span>${r.repo}</span><span class="t">${summaryHtml}</span><span aria-hidden="true">→</span></a>`;
+  return `${link(r)}<span class="d">${day.format(r.at)}</span><span class="v" style="color: ${color}">${r.version}</span><span class="p" style="color: ${color}"><span style="flex: none; width: 18px; height: 18px; border-radius: 5px; border: 1px solid #cdd2db; background: #ffffff; display: inline-flex; align-items: center; justify-content: center"><svg width="14" height="14" viewBox="0 0 32 32" fill="none" stroke="#0d0f15" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg></span>${r.repo}</span><span class="t">${t}</span><span aria-hidden="true">→</span></a>`;
+}
+const productItem = (r, t) => `${link(r)}<span class="d">${day.format(r.at)}</span><span class="v">${r.version}</span><span class="t">${t}</span><span aria-hidden="true">→</span></a>`;
+
+// Entries already in a list, in order: [{ k: "repo@tag", t: summary html }]
+const entries = (html) => [...html.matchAll(/github\.com\/[^/]+\/([^/]+)\/releases\/tag\/([^"]+)"[\s\S]*?<span class="t">([\s\S]*?)<\/span>/g)].map((m) => ({ k: `${m[1]}@${m[2]}`, t: m[3] }));
+
+const byRepo = Object.fromEntries(await Promise.all(Object.keys(PRODUCTS).map(async (repo) => [repo, await releases(repo)])));
+const all = Object.values(byRepo).flat().sort((a, b) => b.at - a.at);
+const find = Object.fromEntries(all.map((r) => [key(r), r]));
+const summaryOf = (r, kept) => kept.get(key(r)) ?? esc(summarize(r.body, r.version));
+
+let marks = 0;
+const changed = [];
+for (const file of FILES) {
+  const path = ROOT + file;
+  const original = readFileSync(path, 'utf8');
+  let html = original.replace(/(<!-- rel:([a-z]+):(version|number|date) -->)([\s\S]*?)(<!-- \/rel -->)/g, (m, open, repo, kind, old, close) => {
+    const latest = byRepo[repo]?.[0];
+    if (!latest) { console.warn(`${file}: no release for ${repo}, left as is`); return m; }
+    marks++;
+    return open + (kind === 'date' ? day.format(latest.at) : kind === 'number' ? latest.version : `v${latest.version}`) + close;
+  });
+  html = html.replace(/(<!-- releases:start -->)([\s\S]*?)(<!-- releases:end -->)/, (_m, open, current, close) => {
+    marks++;
+    const kept = new Map(entries(current).map((e) => [e.k, e.t]));
+    const picked = new Set(Object.keys(PRODUCTS).map((repo) => byRepo[repo][0]).filter(Boolean));
+    for (const r of all) if (picked.size < FAMILY_SIZE) picked.add(r);
+    return open + all.filter((r) => picked.has(r)).map((r) => familyItem(r, summaryOf(r, kept))).join('') + close;
+  });
+  html = html.replace(/(<!-- releases:([a-z]+):start -->)([\s\S]*?)(<!-- releases:\2:end -->)/g, (m, open, repo, current, close) => {
+    const latest = byRepo[repo]?.[0];
+    if (!latest) return m;
+    marks++;
+    const old = entries(current);
+    const kept = new Map(old.map((e) => [e.k, e.t]));
+    const list = [latest, ...old.map((e) => find[e.k]).filter((r) => r && r !== latest)].sort((a, b) => b.at - a.at).slice(0, PRODUCT_SIZE);
+    return open + list.map((r) => productItem(r, summaryOf(r, kept))).join('') + close;
+  });
+  if (html !== original) { writeFileSync(path, html); changed.push(file); }
 }
 
-function replaceOnce(html, re, value, label) {
-  const hits = html.match(new RegExp(re.source, 'g')) || [];
-  if (hits.length !== 1) throw new Error(`expected one ${label} marker in index.html, found ${hits.length}`);
-  return html.replace(re, (_m, open, _old, close) => open + value + close);
-}
-
-const original = readFileSync(FILE, 'utf8');
-let html = original;
-const all = (await Promise.all(Object.keys(PRODUCTS).map(releases))).flat();
-
-for (const repo of Object.keys(PRODUCTS)) {
-  const latest = all.filter((r) => r.repo === repo).sort((a, b) => b.at - a.at)[0];
-  if (!latest) { console.warn(`${repo}: no published release, card left as is`); continue; }
-  html = replaceOnce(html, new RegExp(`(<!-- rel:${repo}:version -->)([\\s\\S]*?)(<!-- /rel -->)`), `v${latest.version}`, `${repo} version`);
-  html = replaceOnce(html, new RegExp(`(<!-- rel:${repo}:date -->)([\\s\\S]*?)(<!-- /rel -->)`), day.format(latest.at), `${repo} date`);
-}
-
-const listRe = /(<!-- releases:start -->)([\s\S]*?)(<!-- releases:end -->)/;
-const current = html.match(listRe)?.[2] ?? '';
-const kept = new Map([...current.matchAll(/github\.com\/[^/]+\/([^/]+)\/releases\/tag\/([^"]+)"[\s\S]*?<span class="t">([\s\S]*?)<\/span>/g)]
-  .map((m) => [`${m[1]}@${m[2]}`, m[3]]));
-// Each product's newest release is always listed; the newest of the rest fill the remaining places.
-const byDate = [...all].sort((a, b) => b.at - a.at);
-const picked = new Set(Object.keys(PRODUCTS).map((repo) => byDate.find((r) => r.repo === repo)).filter(Boolean));
-for (const r of byDate) if (picked.size < LIST_SIZE) picked.add(r);
-const newest = byDate.filter((r) => picked.has(r));
-const list = newest.map((r) => item(r, kept.get(`${r.repo}@${r.tag}`) ?? esc(summarize(r.body, r.version)))).join('');
-html = replaceOnce(html, listRe, list, 'releases');
-
-if (html === original) {
-  console.log('Release facts already current; nothing written.');
-} else {
-  writeFileSync(FILE, html);
-  console.log('Updated index.html:\n' + newest.map((r) => `  ${day.format(r.at).padEnd(6)} ${r.repo} ${r.version}`).join('\n'));
-}
+if (!marks) throw new Error('no release markers found in any page');
+console.log(changed.length ? `Updated: ${changed.join(', ')}\n` + Object.entries(byRepo).map(([r, l]) => `  ${r} ${l[0]?.version ?? '-'} ${l[0] ? day.format(l[0].at) : ''}`).join('\n') : 'Release facts already current; nothing written.');
