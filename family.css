@@ -162,8 +162,10 @@
 .fx-checks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(24px, 3vw, 40px); }
 .fx-checks h4 { margin: 0 0 10px; font-family: 'Geist Mono', monospace; font-size: 12.5px; font-weight: 400; color: var(--fx-sig); }
 .fx-checks ul { margin: 0; padding: 0; list-style: none; border-bottom: 1px solid var(--fx-line); }
-.fx-checks li { display: flex; gap: 10px; padding: 9px 0; border-top: 1px solid var(--fx-line); font-size: 15px; line-height: 1.45; }
-.fx-checks li::before { content: '✓'; flex: none; color: var(--fx-c); }
+.fx-checks li { position: relative; padding: 10px 0 10px 24px; border-top: 1px solid var(--fx-line); font-size: 15px; line-height: 1.5; color: var(--fx-ink); text-wrap: pretty; }
+.fx-checks li::before { content: '✓'; position: absolute; left: 2px; top: 10px; color: var(--fx-c); }
+.fx-checks li code { padding: 1px 6px; border-radius: 5px; background: rgba(13,15,21,.055); font-family: 'Geist Mono', monospace; font-size: .86em; white-space: nowrap; }
+.fx-checks li b { font-weight: 600; }
 
 /* stat strip */
 .fx-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 1px solid var(--fx-line-strong); border-bottom: 1px solid var(--fx-line); }
