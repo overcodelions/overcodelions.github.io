@@ -215,8 +215,59 @@
     if (root.hasAttribute && root.hasAttribute('data-fit')) fit(root);
   }
 
+  // ── the home ribbon ────────────────────────────────────────────────────
+
+  /// One headline per app, newest first, seven seconds each. Waits while
+  /// hovered or focused, and for good once paused. With reduced motion it
+  /// stays on the first and shows no button.
+  function rotor(el) {
+    const items = [...el.querySelectorAll('.release-ribbon')];
+    const toggle = el.querySelector('.fx-rotor-toggle');
+    if (reduceMotion || items.length < 2 || !toggle) return;
+    let at = 0;
+    let paused = false;
+    let hovered = false;
+    el.classList.add('has-toggle');
+    toggle.hidden = false;
+    toggle.addEventListener('click', () => {
+      paused = !paused;
+      toggle.toggleAttribute('data-paused', paused);
+      toggle.setAttribute('aria-label', paused ? 'Play headlines' : 'Pause headlines');
+    });
+    el.addEventListener('pointerenter', (e) => { hovered = e.pointerType === 'mouse'; });
+    el.addEventListener('pointerleave', () => { hovered = false; });
+    setInterval(() => {
+      if (paused || hovered || document.hidden || el.querySelector(':focus-visible')) return;
+      items[at].classList.remove('is-on');
+      at = (at + 1) % items.length;
+      items[at].classList.add('is-on');
+    }, 7000);
+  }
+
+  // ── overcli's status pill ──────────────────────────────────────────────
+
+  /// Steps the drawing through working, needs you, allowed and idle while it
+  /// is on screen. With reduced motion it keeps the step in the markup.
+  function pillDemo(el) {
+    if (reduceMotion) return;
+    const HOLD = [3500, 5000, 3500, 2500];
+    let timer = null;
+    const show = (step) => {
+      el.setAttribute('data-step', String(step));
+      timer = setTimeout(() => show((step + 1) % HOLD.length), HOLD[step]);
+    };
+    el.classList.add('is-live');
+    new IntersectionObserver((entries) => {
+      const on = entries[entries.length - 1].isIntersecting;
+      if (on && timer === null) show(0);
+      if (!on && timer !== null) { clearTimeout(timer); timer = null; }
+    }, { threshold: 0.35 }).observe(el);
+  }
+
   window.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-dc]').forEach(mount);
+    document.querySelectorAll('.fx-rotor').forEach(rotor);
+    document.querySelectorAll('.fx-pill-desk').forEach(pillDemo);
     fitAll(document);
     const ro = new ResizeObserver(() => fitAll(document));
     ro.observe(document.body);

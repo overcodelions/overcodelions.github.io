@@ -373,3 +373,58 @@
 .fx-grid4 .fx-prod-h { font-size: 22px; }
 @media (max-width: 1240px) { .fx-grid4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .fx-grid4 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ── the home page's ribbon: one headline per app, in turn ──
+   The items share one grid cell, so the bar is as tall as its longest
+   headline and never changes height. family.js moves .is-on along. */
+.fx-rotor { position: relative; display: grid; background: var(--ink); }
+.fx-rotor .release-ribbon { grid-area: 1 / 1; opacity: 0; visibility: hidden; transition: opacity 500ms, visibility 0s 500ms; }
+.fx-rotor .release-ribbon.is-on { opacity: 1; visibility: visible; transition: opacity 500ms; }
+.fx-rotor.has-toggle .release-ribbon { padding-right: calc(max(var(--fx-gutter), (100% - var(--fx-col)) / 2) + 40px); }
+.fx-rotor-toggle {
+  position: absolute; top: 50%; right: max(var(--fx-gutter), (100% - var(--fx-col)) / 2); transform: translateY(-50%);
+  width: 28px; height: 28px; padding: 0; border: 1px solid #3a3a46; border-radius: 8px; background: transparent; color: #cfcdd8;
+  display: grid; place-items: center; cursor: pointer;
+}
+.fx-rotor-toggle[hidden] { display: none; }
+.fx-rotor-toggle:hover { background: #1e1e26; color: #fff; }
+.fx-rotor-toggle:focus-visible { outline: 2px solid #a9a4ff; outline-offset: 2px; }
+.fx-rotor-toggle .play, .fx-rotor-toggle[data-paused] .pause { display: none; }
+.fx-rotor-toggle[data-paused] .play { display: block; }
+@media (prefers-reduced-motion: reduce) { .fx-rotor .release-ribbon, .fx-rotor .release-ribbon.is-on { transition: none; } }
+
+/* ── overcli's status pill, over someone else's app ──
+   data-step: 0 working, 1 needs you, 2 allowed and working, 3 a dot. */
+@property --fx-pill-a { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes fx-pill-sweep { to { --fx-pill-a: 360deg; } }
+@keyframes fx-pill-count { from { width: 100%; } to { width: 0; } }
+.fx-pill-desk { position: relative; height: 330px; border-radius: 16px; overflow: hidden; background: #141419; border: 1px solid #23232c; box-shadow: 0 30px 60px -36px rgba(13,15,21,.55); color: #ededf2; }
+.fx-pill-desk pre { margin: 0; padding: 18px 20px; font-family: 'Geist Mono', monospace; font-size: 13px; line-height: 1.75; color: #62626f; }
+.fx-pill {
+  position: absolute; top: 56px; right: 18px; width: 340px; height: 40px; box-sizing: border-box; overflow: hidden;
+  border: 1px solid transparent; border-radius: 20px; font-size: 12.5px; box-shadow: 0 4px 12px rgba(0,0,0,.35), 0 14px 40px rgba(0,0,0,.45);
+  background: linear-gradient(#2b2b34, #2b2b34) padding-box,
+    conic-gradient(from var(--fx-pill-a), #4b4378 0deg, #4b4378 220deg, #8f83ff 300deg, #c9c3ff 330deg, #4b4378 360deg) border-box;
+  animation: fx-pill-sweep 2.6s linear infinite;
+  transition: width 260ms cubic-bezier(.2,.8,.2,1), height 260ms cubic-bezier(.2,.8,.2,1), border-radius 260ms;
+}
+.fx-pill > div { position: absolute; top: 0; right: 0; opacity: 0; transition: opacity 200ms; }
+.fx-pill-desk[data-step="0"] .s0, .fx-pill-desk[data-step="1"] .s1, .fx-pill-desk[data-step="2"] .s2, .fx-pill-desk[data-step="3"] .s3 { opacity: 1; }
+.fx-pill-desk[data-step="1"] .fx-pill { width: 360px; height: 168px; border-radius: 16px; border-color: #b7791f; background: #2b2b34; animation: none; }
+.fx-pill-desk[data-step="3"] .fx-pill { width: 40px; border-color: #454552; background: #2b2b34; animation: none; }
+.fx-pill .strip { display: flex; align-items: center; gap: 8px; width: 338px; height: 38px; padding: 0 14px; box-sizing: border-box; white-space: nowrap; }
+.fx-pill .strip b { font-weight: 600; }
+.fx-pill .strip span { color: #a9a9b8; }
+.fx-pill .strip time { margin-left: auto; font-size: 11.5px; color: #8a8a99; }
+.fx-pill i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: #8f83ff; box-sizing: border-box; }
+.fx-pill i.wait { background: #f59e0b; }
+.fx-pill i.done { background: none; border: 1.5px solid #10b981; }
+.fx-pill .s1 { width: 358px; height: 166px; padding: 13px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; }
+.fx-pill .s3 { width: 38px; height: 38px; display: grid; place-items: center; }
+.fx-pill .s3 i { background: none; border: 1.5px solid #8a8a99; }
+.fx-pill .count { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: #f59e0b; }
+.fx-pill-desk.is-live[data-step="1"] .count { animation: fx-pill-count 5s linear forwards; }
+.fx-pill-cap { position: absolute; left: 0; right: 0; bottom: 0; margin: 0; padding: 12px 20px; background: #19191f; border-top: 1px solid #23232c; font-size: 14px; color: #a9a9b8; }
+.fx-pill-cap span { display: none; }
+.fx-pill-desk[data-step="0"] .c0, .fx-pill-desk[data-step="1"] .c1, .fx-pill-desk[data-step="2"] .c2, .fx-pill-desk[data-step="3"] .c3 { display: inline; }
+@media (prefers-reduced-motion: reduce) { .fx-pill { animation: none; transition: none; } .fx-pill > div { transition: none; } }
