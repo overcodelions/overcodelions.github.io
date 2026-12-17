@@ -4,6 +4,7 @@
 //   <!-- rel:<product>:number -->1.2.3<!-- /rel -->     newest version, without "v"
 //   <!-- rel:<product>:date -->Nov 30<!-- /rel -->      newest release date (America/New_York)
 //   <!-- releases:start --> … <!-- releases:end -->      home: the family list (each product's newest, then the newest of the rest)
+//   <!-- headlines:start --> … <!-- headlines:end -->    home ribbon: each app page's own ribbon headline, newest release first
 //   <!-- releases:<product>:start --> … :end -->         product page: newest release first, then the existing curated entries
 // Summaries already on a page are kept; a release new to a list gets the first item under "What's changed".
 // Files are written only when something changed. Run: node scripts/sync-releases.mjs
@@ -74,6 +75,16 @@ const all = Object.values(byRepo).flat().sort((a, b) => b.at - a.at);
 const find = Object.fromEntries(all.map((r) => [key(r), r]));
 const summaryOf = (r, kept) => kept.get(key(r)) ?? esc(summarize(r.body, r.version));
 
+// The home ribbon repeats what each app's page says in its own ribbon, so a headline is written once, there.
+function headline(repo) {
+  const page = readFileSync(`${ROOT}${repo}/index.html`, 'utf8');
+  const m = page.match(/<a class="release-ribbon"[\s\S]*?<span class="rr-text"><strong>([\s\S]*?)<\/strong>([\s\S]*?)<\/span>/);
+  if (!m) { console.warn(`${repo}/index.html: no ribbon headline, left out of the home ribbon`); return null; }
+  return { repo, title: m[1].includes(repo) ? m[1] : `${repo} ${m[1]}`, text: m[2].trim() };
+}
+const headlineItem = ({ repo, title, text }, i) =>
+  `<a class="release-ribbon${i ? '' : ' is-on'}" href="${repo}/"><span class="rr-badge">new</span><span class="rr-text"><strong>${title}</strong> ${text}</span><span class="rr-cta">${repo}&nbsp;→</span></a>`;
+
 let marks = 0;
 const changed = [];
 for (const file of FILES) {
@@ -84,6 +95,11 @@ for (const file of FILES) {
     if (!latest) { console.warn(`${file}: no release for ${repo}, left as is`); return m; }
     marks++;
     return open + (kind === 'date' ? day.format(latest.at) : kind === 'number' ? latest.version : `v${latest.version}`) + close;
+  });
+  html = html.replace(/(<!-- headlines:start -->)([\s\S]*?)(<!-- headlines:end -->)/, (_m, open, _current, close) => {
+    marks++;
+    const apps = Object.keys(PRODUCTS).filter((repo) => byRepo[repo][0]).sort((a, b) => byRepo[b][0].at - byRepo[a][0].at);
+    return open + apps.map(headline).filter(Boolean).map(headlineItem).join('') + close;
   });
   html = html.replace(/(<!-- releases:start -->)([\s\S]*?)(<!-- releases:end -->)/, (_m, open, current, close) => {
     marks++;

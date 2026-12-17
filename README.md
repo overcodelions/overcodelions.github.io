@@ -77,4 +77,4 @@ python3 -m http.server 8000
 
 ## Deploy
 
-GitHub Pages, deployed by the **Deploy site** workflow (`.github/workflows/deploy-site.yml`): on every push to `master`, hourly, and on demand from the Actions tab. Each deploy fills the home page's release versions, dates and list from GitHub releases (`scripts/sync-releases.mjs`), so releases show up without a commit. Custom domain pinned via the `CNAME` file. **Settings → Pages → Source** must be **GitHub Actions**.
+GitHub Pages, deployed by the **Deploy site** workflow (`.github/workflows/deploy-site.yml`): on every push to `master`, hourly, and on demand from the Actions tab. Each deploy fills the home page's release versions, dates and list from GitHub releases (`scripts/sync-releases.mjs`), so releases show up without a commit. It also fills the home page's rotating ribbon from the ribbon on each app's own page: write a headline there, once. Custom domain pinned via the `CNAME` file. **Settings → Pages → Source** must be **GitHub Actions**.
